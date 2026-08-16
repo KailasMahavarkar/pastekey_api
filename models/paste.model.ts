@@ -80,15 +80,15 @@ const pasteSchema = createSchema(
         // timestamps
         createdAt: Type.number({
             required: true,
-            default: Date.now()
+            default: Date.now as any,
         }),
         updateAt: Type.number({
             required: true,
-            default: Date.now(),
+            default: Date.now as any,
         }),
         expireAt: Type.number({
             required: false,
-            default: Date.now() + 157680000000
+            default: (() => Date.now() + 157680000000) as any,
         }),
 
         // analytics

@@ -10,24 +10,17 @@ import CounterModel from "@/models/counter.model";
 import base62 from "base62";
 import util from "@/utils/util";
 
-const incrementCounter = async (session) => {
-	return await CounterModel.updateOne(
-		{ server: "paste" },
-		{
-			$inc: {
-				counter: 1,
-			},
-		},
-		{
-			session,
-		}
-	);
-};
-
 const createPaste = async (req, res) => {
 	const body: any = req.body;
 	const currentTime = Date.now();
 	let newpaste;
+
+	if (body.tag !== undefined && typeof body.tag !== "string") {
+		return res.status(400).send({
+			msg: "invalid tag",
+			status: "failed",
+		});
+	}
 
 	const tools = body.tools;
 
@@ -45,7 +38,7 @@ const createPaste = async (req, res) => {
 
 			// settings
 			adType: "medium",
-			expiry: "5 years",
+			expiry: body.expiry || "5 years",
 			status: "active",
 
 			paidViews: 0,
@@ -68,7 +61,7 @@ const createPaste = async (req, res) => {
 			expireAt: timeAt(body.expiry) || timeAt("5 years"),
 			updateAt: currentTime,
 
-			burnByUnique: body.options?.burnByUnique || true,
+			burnByUnique: body.options?.burnByUnique ?? true,
 			version: 1,
 
 			tools: tools,
@@ -144,26 +137,21 @@ const createPaste = async (req, res) => {
 				encryptedPasteMap = body.data;
 			}
 
-			newpaste = new PasteModel(
-				{
-					...basePaste,
-					data: encryptedPasteMap,
-					size: pasteMapSizeSum,
-					eseed,
-					vseed,
-					ect,
-					vct,
-				},
-				{
-					_id: false,
-				}
-			);
+			newpaste = new PasteModel({
+				...basePaste,
+				data: encryptedPasteMap,
+				size: pasteMapSizeSum,
+				eseed,
+				vseed,
+				ect,
+				vct,
+			});
 		} else {
 			// validate client side schema
 			try {
 				const valid = validateServerPasteCreate(body);
 				if (!valid) {
-					res.status(400).send({
+					return res.status(400).send({
 						msg: "invalid schema",
 						errors: showAJVErrors(validateServerPasteCreate.errors),
 					});
@@ -187,31 +175,23 @@ const createPaste = async (req, res) => {
 			newpaste = new PasteModel(pasteProps);
 		}
 
-		const getCounter = await CounterModel.findOne(
-			{
-				service: "paste",
-			},
-			{
-				_id: false,
-			}
-		);
-
-		if (!getCounter) {
-			return res.status(400).send({
-				msg: "error saving paste",
-			});
-		}
-
-		if (!body.tag) {
-			const counter = getCounter.counter || 0;
-			newpaste._id = base62.encode(counter + 1) || qqid();
-		}
-
 		await session.withTransaction(async () => {
-			return await Promise.all([
-				newpaste.save({ session }),
-				incrementCounter(session),
-			]);
+			if (!body.tag) {
+				const counterDoc = await CounterModel.findOneAndUpdate(
+					{ service: "paste" },
+					{ $inc: { counter: 1 } },
+					{ new: true, upsert: true, session }
+				);
+
+				const autoTag = base62.encode(counterDoc.counter);
+				const autoTagExists = await PasteModel.exists({
+					_id: autoTag,
+				}).session(session);
+
+				newpaste._id = autoTagExists ? qqid() : autoTag;
+			}
+
+			await newpaste.save({ session });
 		});
 		await session.endSession();
 

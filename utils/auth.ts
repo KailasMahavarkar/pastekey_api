@@ -23,17 +23,3 @@ export const generateRefreshToken = (payload) => {
         expiresIn: env.REFRESH_TOKEN_EXPIRY,
     });
 };
-
-// generate new access token for admin
-export const generateAdminAccessToken = (payload) => {
-    return jwt.sign(payload, env.ADMIN_ACCESS_TOKEN_SECRET, {
-        expiresIn: env.ADMIN_ACCESS_TOKEN_EXPIRY,
-    });
-};
-
-// generate new refresh token
-export const generateAdminRefreshToken = (payload) => {
-    return jwt.sign(payload, env.ADMIN_REFRESH_TOKEN_SECRET, {
-        expiresIn: env.ADMIN_REFRESH_TOKEN_EXPIRY,
-    });
-};

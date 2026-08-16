@@ -15,9 +15,9 @@ const tempUserSchema = createSchema({
 	attempts: Type.number({ required: true, default: 0 }),
 
     // basic timestamps
-	createTS: Type.number({ required: true, default: Date.now() }),
-	expireTS: Type.number({ required: true, default: Date.now() }),
-	updateTS: Type.number({ required: true, default: Date.now() }),
+	createTS: Type.number({ required: true, default: Date.now as any }),
+	expireTS: Type.number({ required: true, default: Date.now as any }),
+	updateTS: Type.number({ required: true, default: Date.now as any }),
 });
 
 const TempUserModel = typedModel("Temp", tempUserSchema);

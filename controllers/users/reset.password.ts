@@ -2,21 +2,22 @@ import UserModel from "@/models/user.model";
 import { randomToken, runDev, showError, withMode } from "@/helper";
 import bindTemplate from "@/template.bind";
 import sendEmail from "@/mailer";
+import SHA512 from "crypto-js/sha512";
 import env from "@/env";
 
 const sendPasswordOTP = async (token, email) => {
 	// bind email template
-	const bindedTemplate = await bindTemplate("reset", {
-		company: "unitywork.io",
-		href: withMode(`${env.SERVER_URL}/reset-password?token=${token}`),
+	const bindedTemplate = await bindTemplate("passwordReset", {
+		company: "pastekey.io",
+		href: `${withMode(env.SERVER_URL)}/reset-password?token=${token}`,
 	});
 
 	// send email to user
 	return await sendEmail({
-		senderEmail: "no-reply@unitywork.io",
-		appname: "unitywork.io",
+		senderEmail: "no-reply@pastekey.io",
+		appname: "Pastekey.io",
 		html: bindedTemplate.template,
-		subject: "unity work, OTP for password reset",
+		subject: "Pastekey.io, password reset link",
 		receiverEmails: [
 			{
 				email: email,
@@ -30,7 +31,7 @@ const resetPassword = async (req, res) => {
 	const email = req.body.email;
 
 	const token = req.body.token;
-	const password = req.body.password;
+	let password = req.body.password;
 
 	if (token && password) {
 		try {
@@ -44,6 +45,14 @@ const resetPassword = async (req, res) => {
 					status: "failed",
 				});
 			}
+
+			// hash password the same way register/login do
+			if (req.locals.encrypt) {
+				password = SHA512(
+					SHA512(password).toString() + env.PASSWORD_SALT
+				).toString();
+			}
+			password = SHA512(password + env.PASSWORD_SALT).toString();
 
 			// update password
 			user.password = password;
@@ -67,18 +76,13 @@ const resetPassword = async (req, res) => {
 		}
 	}
 
-	// generate a random password
+	// generate a random reset token
 	const resetToken = randomToken();
 
 	try {
-		const user = await UserModel.findOne(
-			{
-				email: email,
-			},
-			{
-				email: 1,
-			}
-		);
+		const user = await UserModel.findOne({
+			email: email,
+		});
 
 		if (!user?._id) {
 			return res.status(400).send({
@@ -87,14 +91,16 @@ const resetPassword = async (req, res) => {
 			});
 		}
 
-		// attach random password to user
+		// attach reset token to user
 		user.resetToken = resetToken;
 
 		// save user
 		await user.save();
 
 		// send email to user
-		await sendPasswordOTP(resetToken, email);
+		if (env.EMAIL_MODE === "prod") {
+			await sendPasswordOTP(resetToken, email);
+		}
 
 		return res.status(200).send({
 			msg: "Verification mail sent",
@@ -105,12 +111,11 @@ const resetPassword = async (req, res) => {
 		});
 	} catch (error) {
 		return res.status(500).send({
-			msg: "error registering user",
+			msg: "error resetting password",
 			status: "exited",
 			error: showError(error),
 		});
 	}
 };
 
-// module.exports = userRegister;
 export default resetPassword;

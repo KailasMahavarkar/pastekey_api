@@ -22,6 +22,23 @@ const mailVerify = async (req, res) => {
 
 		if (tempUser) {
 			try {
+				// username/email were only checked at registration time,
+				// re-check here so two pending temp users cannot both verify
+				const existingUser = await UserModel.findOne({
+					$or: [
+						{ username: tempUser.username },
+						{ email: tempUser.email },
+					],
+				});
+
+				if (existingUser) {
+					await TempUserModel.deleteOne({ _id: tempUser._id });
+					return res.status(400).send({
+						status: "failed",
+						msg: "username or email already registered",
+					});
+				}
+
 				const user = new UserModel({
 					username: tempUser.username,
 					password: tempUser.password,

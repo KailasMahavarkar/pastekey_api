@@ -10,7 +10,14 @@ const readPaste = async (req, res) => {
     const password = body?.password || query?.password;
 
     try {
-        if (!tag) {
+        if (!tag || typeof tag !== "string") {
+            return res.status(400).send({
+                msg: "Bad Request",
+                status: "failed",
+            });
+        }
+
+        if (password !== undefined && typeof password !== "string") {
             return res.status(400).send({
                 msg: "Bad Request",
                 status: "failed",
@@ -132,7 +139,7 @@ const readPaste = async (req, res) => {
 
         // 2. vseed & eseed (safe way) (recommended)
         const vseed = query?.vseed;
-        if (vseed && !password) {
+        if (vseed && typeof vseed === "string" && !password) {
             const findResult: any = await PasteModel.findOne({
                 _id: tag,
                 vseed: vseed,

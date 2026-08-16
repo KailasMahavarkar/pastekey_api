@@ -1,4 +1,4 @@
-import userModel from "@/models/user.model";
+import refreshTokenModel from "@/models/refreshtoken.model";
 import { generateAccessToken } from "@/utils/auth";
 import { isEmpty } from "@/helper";
 import { verify } from "jsonwebtoken";
@@ -21,7 +21,7 @@ const renewToken = async (req, res) => {
 	}
 
 	// check if refresh token in the db or not
-	const tokenData = await userModel.findOne({
+	const tokenData = await refreshTokenModel.findOne({
 		token: currentRefreshToken,
 	});
 	if (isEmpty(tokenData)) {

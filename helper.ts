@@ -58,47 +58,9 @@ export const withModeDB = (object) => {
     }
 }
 
-// export const withModeObject = (
-// 	mode: "dev" | "prod",
-// 	choice: "db" | "redis"
-// ) => {
-// 	switch (choice) {
-// 		case "redis":
-// 			return withMode(mode, env.REDIS_CONFIG);
-// 		case "db":
-// 			return withMode(mode, env.DB_URL);
-// 	}
-// };
-
 export function cres(object: commonResponseType) {
     return object;
 }
-
-export const fakeNumString = (length = 5) => {
-    const inner = (length) => {
-        let temp = "";
-        for (let x = 0; x <= length; x++) {
-            temp += Math.floor(Math.random() * 10);
-        }
-        return temp;
-    };
-    return inner(length);
-};
-
-function stringContains(str, text) {
-    return str.indexOf(text) > -1;
-}
-
-// const is = {
-// 	arr: (a) => Array.isArray(a),
-// 	obj: (a) => stringContains(Object.prototype.toString.call(a), "Object"),
-// 	pth: (a) => is.obj(a) && a.hasOwnProperty("totalLength"),
-// 	str: (a) => typeof a === "string",
-// 	fnc: (a) => typeof a === "function",
-// 	und: (a) => typeof a === "undefined",
-// 	nil: (a) => is.und(a) || a === null,
-// 	hex: (a) => /(^#[0-9A-F]{6}$)|(^#[0-9A-F]{3}$)/i.test(a),
-// };
 
 export const isEmpty = (arg) => {
     try {

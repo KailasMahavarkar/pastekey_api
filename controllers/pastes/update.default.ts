@@ -8,8 +8,20 @@ const PasteUpdate = async (req, res) => {
 
     const tag = body?.tag || query?.tag;
 
-    // max size of req body cannot exceed 0.35 MB
-    if (body.data?.length > 0.35 * 1024 * 1024) {
+    if (typeof tag !== "string" || !tag) {
+        return res.status(400).send({
+            msg: "invalid tag",
+            status: "failed",
+        });
+    }
+
+    // max size of paste data cannot exceed 0.35 MB
+    const updateDataBytes = (body.updateProps?.data || []).reduce(
+        (total: number, tab: any) =>
+            total + (typeof tab === "string" ? tab.length : 0),
+        0
+    );
+    if (updateDataBytes > 0.35 * 1024 * 1024) {
         return res.status(400).send({
             message: "Request body too large",
             status: "error",
@@ -31,15 +43,8 @@ const PasteUpdate = async (req, res) => {
         });
     }
 
-    // check if tag is valid
-    if (!(await PasteModel.exists({ _id: tag }))) {
-        return res.status(400).send({
-            msg: "paste does not exist to update",
-        });
-    }
-
     // find paste by tag
-    const paste = await PasteModel.findById({
+    const paste = await PasteModel.findOne({
         _id: tag,
         // status is either active or inactive
         status: { $in: ["active", "inactive"] },
@@ -72,24 +77,24 @@ const PasteUpdate = async (req, res) => {
         const passwordHash = hash512(body.password || "123");
 
         let vct = encryptAES(vseed, passwordHash).toString();
-        let encryptedPasteMap: any = [];
+        const updateProps = body.updateProps || {};
 
         // is data being updated?
-        if (body.updateProps.data) {
-            // encrypt data
-            for (let i = 0; i < body.updateProps.data.length; i++) {
+        if (updateProps.data) {
+            const encryptedPasteMap: any = [];
+            for (let i = 0; i < updateProps.data.length; i++) {
                 const encryptedData = encryptAES(
-                    body.updateProps.data[i],
+                    updateProps.data[i],
                     passwordHash
                 );
                 encryptedPasteMap.push(encryptedData);
             }
-            paste.size = body.updateProps.data.length;
+            paste.data = encryptedPasteMap;
+            paste.size = updateDataBytes / 1024;
         }
 
         // update paste
-        paste.data = encryptedPasteMap;
-        paste.title = body.updateProps.title;
+        paste.title = updateProps.title || paste.title;
 
         // vseed and vct are independent factors
         // when paste is updated, vseed and vct are updated
@@ -107,7 +112,7 @@ const PasteUpdate = async (req, res) => {
         });
     } else {
         // update is happening at client side
-        if (body.eseed && body.updateProps.vseed && body.updateProps.vct) {
+        if (body.eseed && body.updateProps?.vseed && body.updateProps?.vct) {
             // check if eseed is correct
             if (paste.eseed !== body.eseed) {
                 return res.status(400).send({

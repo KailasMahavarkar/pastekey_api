@@ -1,14 +1,13 @@
 import PasteModel from "@/models/paste.model";
 import { validatePasteDelete } from "./default";
-import { decryptAES } from "@/encryption";
+import { decryptAES, hash512 } from "@/encryption";
 import { showAJVErrors } from "@/helper";
 
 const PasteDelete = async (req, res) => {
 	const body: any = req.body;
 	const tag = body.tag;
-	const eseed = body.eseed;
 
-	// validate update schema
+	// validate delete schema
 	try {
 		const valid = validatePasteDelete(body);
 		if (!valid) {
@@ -23,22 +22,19 @@ const PasteDelete = async (req, res) => {
 		});
 	}
 
-	// paste can be deleted in 2 ways
-	// 1. client side: eseed is required
-	// 2. server side: masterkey is required
+	if (typeof tag !== "string") {
+		return res.status(400).send({
+			msg: "invalid tag",
+		});
+	}
 
-	if (req.locals.checks.testkey) {
-		// delete is happening at server side
-
-		// find paste by tag
-		const paste = await PasteModel.findById(
+	try {
+		const paste = await PasteModel.findOne(
 			{
 				_id: tag,
-				// status is either active or inactive
 				status: { $in: ["active", "inactive"] },
 			},
 			{
-				_id: 0,
 				eseed: 1,
 				ect: 1,
 			}
@@ -50,19 +46,26 @@ const PasteDelete = async (req, res) => {
 			});
 		}
 
-		// check if masterkey is correct
-		const ect = paste.ect || "";
+		// paste can be deleted in 2 ways
+		// 1. client side: eseed must match the stored eseed
+		// 2. server side: masterkey must decrypt ect back to the stored eseed
+		if (req.locals.checks.testkey) {
+			const masterkeyHash = hash512(body.masterkey || "");
+			const decryptedEseed = decryptAES(paste.ect || "", masterkeyHash);
 
-		// decrypt eseed
-		const eseed = decryptAES(ect, body.masterkey);
-
-		if (eseed !== paste.eseed) {
-			return res.status(400).send({
-				msg: "incorrect masterkey",
-			});
+			if (!paste.eseed || decryptedEseed !== paste.eseed) {
+				return res.status(400).send({
+					msg: "incorrect masterkey",
+				});
+			}
+		} else {
+			if (!paste.eseed || body.eseed !== paste.eseed) {
+				return res.status(400).send({
+					msg: "incorrect eseed",
+				});
+			}
 		}
 
-		// delete paste
 		const deleteResult = await PasteModel.deleteOne({
 			_id: tag,
 		});
@@ -76,29 +79,10 @@ const PasteDelete = async (req, res) => {
 		return res.status(200).send({
 			msg: "paste deleted",
 		});
-	} else {
-		// delete is happening at client side
-
-		// check if eseed is correct
-		if (eseed !== body.eseed) {
-			return res.status(400).send({
-				msg: "incorrect eseed",
-			});
-		}
-
-		// delete paste
-		const deleteResult = await PasteModel.deleteOne({
-			_id: tag,
-		});
-
-		if (deleteResult.deletedCount === 0) {
-			return res.status(400).send({
-				msg: "no active or inactive paste found",
-			});
-		}
-
-		return res.status(200).send({
-			msg: "paste deleted",
+	} catch (error) {
+		return res.status(500).send({
+			msg: "error deleting paste",
+			status: "failed",
 		});
 	}
 };

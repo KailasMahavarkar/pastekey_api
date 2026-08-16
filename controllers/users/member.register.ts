@@ -110,9 +110,9 @@ const memberRegister = async (req, res) => {
 								(findResult.expireTS - Date.now()) / 1000
 							),
 						},
-						dev: {
+						dev: runDev({
 							token: findResult.token,
-						},
+						}),
 					});
 				} else {
 					// un-ban user

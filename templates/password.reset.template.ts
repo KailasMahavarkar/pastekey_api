@@ -304,7 +304,24 @@ const template = (config) => {
 };
 
 
+const plaintext = (config) => {
+	return `Hello!
+
+A password reset was requested for your ${config.company} account.
+
+Reset your password using the following link:
+
+${config.href}
+
+If you did not request this, you can safely ignore this email.
+
+Thank you,
+
+The ${config.company} Team`;
+};
+
 export default {
     template,
-    schema
+    schema,
+    plaintext
 };

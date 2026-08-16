@@ -73,7 +73,7 @@ app.delete("/paste", _authAPILoose, deletePaste);
 app.get("/paste/tagcheck", async (req, res) => {
     const tag = req.query.tag as string;
 
-    if (!tag) {
+    if (!tag || typeof tag !== "string") {
         return res.status(400).send({
             msg: "tag is required",
             status: "failed"
@@ -129,15 +129,17 @@ async function connectToDatabase(uri) {
     }
 }
 
-app.listen(process.env.PORT || 2000, async () => {
-    console.log("db url -->",
-        withModeDB(env.DB_URL)
-    );
-    await connectToDatabase(
-        withModeDB(env.DB_URL)
-    );
-    console.log({
-        msg: "paste api is live",
-        status: "success",
-    })
-})
+const start = async () => {
+    await connectToDatabase(withModeDB(env.DB_URL));
+    app.listen(process.env.PORT || 2000, () => {
+        console.log({
+            msg: "paste api is live",
+            status: "success",
+        });
+    });
+};
+
+start().catch((error) => {
+    console.error("failed to start server:", error.message);
+    process.exit(1);
+});
